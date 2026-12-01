@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configurar Contorno</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: Arial, sans-serif;
+            background: #181818;
+            color: #f0f0f0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            gap: 12px;
+        }
+        .controles {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+        input, button {
+            padding: 6px 10px;
+            border-radius: 4px;
+            border: 1px solid #444;
+            background: #282828;
+            color: #fff;
+        }
+        button { cursor: pointer; }
+        button:hover { background: #383838; }
+        canvas {
+            border: 1px solid #555;
+            cursor: crosshair;
+            max-width: 90vw;
+            max-height: 75vh;
+        }
+    </style>
+</head>
+<body>
+    <h1>Desenhar Contorno</h1>
+
+<div class="controles">
+        <label>Usuário: <input id="userInput" type="text" value="anonusr21"></label>
+        <label>Foto: <input id="fotoInput" type="text" value="photo_0.png"></label>
+        <button id="carregarBtn" type="button">Carregar foto</button>
+        <button id="desfazerBtn" type="button">Desfazer ponto</button>
+        <button id="fecharBtn" type="button">Fechar e salvar</button>
+        <button id="limparBtn" type="button">Limpar</button>
+        <button id="baixarJsonBtn" type="button">Baixar JSON</button>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const userInput = document.getElementById("userInput");
+const fotoInput = document.getElementById("fotoInput");
+
+let imagem = new Image();
+let pontos = [];          // Pontos em coordenadas do canvas
+let fechado = false;        // Indica se o polígono atual foi fechado
+let contornosSalvos = {}; // Mapa { "photo_0.png": [...], "photo_1.png": [...] }
+
+function carregarImagem() {
+    const usuario = userInput.value.trim();
+    const foto = fotoInput.value.trim();
+    const caminho = `../users/${usuario}/${foto}`;
+
+    pontos = [];
+    fechado = false;
+    imagem = new Image();
+
+    imagem.onload = () => {
+        const maxW = window.innerWidth * 0.9;
+        const maxH = window.innerHeight * 0.72;
+        const escala = Math.min(maxW / imagem.width, maxH / imagem.height, 1);
+
+        canvas.width = Math.round(imagem.width * escala);
+        canvas.height = Math.round(imagem.height * escala);
+
+        // Se já existir um contorno salvo para essa foto em memória, reexibe
+        if (Array.isArray(contornosSalvos[foto]) && contornosSalvos[foto].length >= 3) {
+            pontos = contornosSalvos[foto].map((p) => ({
+                x: p.x * canvas.width,
+                y: p.y * canvas.height
+            }));
+            fechado = true;
+        }
+
+        desenhar();
+    };
+
+    imagem.onerror = () => {
+        console.error("Falha ao carregar imagem:", caminho);
+    };
+
+    imagem.src = caminho;
+}
+
+function obterCoordenadaCanvas(evento) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+
+    return {
+        x: (evento.clientX - rect.left) * scaleX,
+        y: (evento.clientY - rect.top) * scaleY
+    };
+}
+
+function desenhar() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (imagem.complete && imagem.naturalWidth > 0) {
+        ctx.drawImage(imagem, 0, 0, canvas.width, canvas.height);
+    }
+
+    if (pontos.length === 0) return;
+
+    ctx.beginPath();
+    ctx.moveTo(pontos[0].x, pontos[0].y);
+
+    for (let i = 1; i < pontos.length; i++) {
+        ctx.lineTo(pontos[i].x, pontos[i].y);
+    }
+
+    if (fechado) {
+        ctx.closePath();
+        ctx.fillStyle = "rgba(0, 255, 120, 0.22)";
+        ctx.fill();
+    }
+
+    ctx.strokeStyle = "#00ff78";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    for (const p of pontos) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+        ctx.fillStyle = "#ff3b30";
+        ctx.fill();
+    }
+}
+
+function fecharELogarContorno() {
+    if (pontos.length < 3) {
+        console.warn("Adicione pelo menos 3 pontos para formar um contorno.");
+        return;
+    }
+
+    fechado = true;
+    desenhar();
+
+    const usuario = userInput.value.trim();
+    const foto = fotoInput.value.trim();
+
+    const pontosNormalizados = pontos.map((p) => ({
+        x: Number((p.x / canvas.width).toFixed(4)),
+        y: Number((p.y / canvas.height).toFixed(4))
+    }));
+
+    contornosSalvos[foto] = pontosNormalizados;
+
+    console.log(`Contorno salvo para ${usuario}/${foto}:`, pontosNormalizados);
+    console.log("JSON acumulado:", JSON.stringify(contornosSalvos, null, 2));
+}
+
+function baixarContornosJson() {
+    const jsonString = JSON.stringify(contornosSalvos, null, 2);
+    const blob = new Blob([jsonString], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "contornos.json";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    URL.revokeObjectURL(url);
+}
+
+canvas.addEventListener("click", (evento) => {
+    if (fechado) {
+        pontos = [];
+        fechado = false;
+    }
+
+    pontos.push(obterCoordenadaCanvas(evento));
+    desenhar();
+});
+
+canvas.addEventListener("dblclick", (evento) => {
+    evento.preventDefault();
+    fecharELogarContorno();
+});
+
+document.getElementById("carregarBtn").addEventListener("click", carregarImagem);
+
+document.getElementById("fecharBtn").addEventListener("click", fecharELogarContorno);
+
+document.getElementById("desfazerBtn").addEventListener("click", () => {
+    fechado = false;
+    pontos.pop();
+    desenhar();
+});
+
+document.getElementById("limparBtn").addEventListener("click", () => {
+    const foto = fotoInput.value.trim();
+    fechado = false;
+    pontos = [];
+    delete contornosSalvos[foto];
+    desenhar();
+});
+
+document.getElementById("baixarJsonBtn").addEventListener("click", baixarContornosJson);
+
+carregarImagem();
+    </script>
+</body>
+</html>
