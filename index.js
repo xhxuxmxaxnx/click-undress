@@ -4,6 +4,23 @@ function sanitizarSegmento(valor) {
   return String(valor || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
 }
 
+function redirecionarUrlAntigaSeNecessario() {
+  const params = new URLSearchParams(window.location.search);
+  const usuarioParam = sanitizarSegmento(params.get("user"));
+  const postParam = sanitizarSegmento(params.get("post"));
+
+  if (!usuarioParam && !postParam) {
+    return false;
+  }
+
+  const userDestino = usuarioParam || "anonusr21";
+  const postDestino = postParam || "post_0";
+  const destino = `post/post.html?user=${encodeURIComponent(userDestino)}&post=${encodeURIComponent(postDestino)}`;
+
+  window.location.replace(destino);
+  return true;
+}
+
 function criarCardPost(user, postNome, tituloTexto) {
   const basePost = `users/${user}/${postNome}`;
   const urlDestino = `post/post.html?user=${encodeURIComponent(user)}&post=${encodeURIComponent(postNome)}`;
@@ -31,6 +48,10 @@ function criarCardPost(user, postNome, tituloTexto) {
 }
 
 async function carregarFeed() {
+  if (redirecionarUrlAntigaSeNecessario()) {
+    return;
+  }
+
   try {
     const resposta = await fetch("posts.json", { cache: "no-store" });
     if (!resposta.ok) {
