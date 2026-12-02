@@ -5,13 +5,11 @@
 }
 
 body {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    min-height: 100vh;
-    background-color: #f0f0f0;
-    font-family: Arial, sans-serif;
+  margin: 0;
+  padding: 24px;
+  font-family: system-ui, sans-serif;
+  background: #121212;
+  color: #f5f5f5;
 }
 
 h1 {
@@ -78,4 +76,30 @@ h1 {
                    scale(1.25)
                    rotate(var(--rot));
     }
+}
+
+.palco {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+}
+
+.contador-strips {
+  text-align: center;
+  color: #f5f5f5;
+  font-family: system-ui, sans-serif;
+}
+
+.strips-principal {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.strips-subtexto {
+  font-size: 13px;
+  color: #b5b5b5;
+  margin-top: 2px;
 }

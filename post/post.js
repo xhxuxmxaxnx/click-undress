@@ -1,15 +1,53 @@
 const params = new URLSearchParams(window.location.search);
-const usuarioParam = params.get("user")?.trim();
-const user = usuarioParam || "";
-const basePath = `users/${user}`;
+
+const usuarioParam = params
+    .get("user")
+    ?.trim()
+    .replace(/[^a-zA-Z0-9_-]/g, "");
+const postParam = params
+    .get("post")
+    ?.trim()
+    .replace(/[^a-zA-Z0-9_-]/g, "");
+
+const user = usuarioParam || "anonusr21";
+const post = postParam || "post_0";
+const basePath = `../users/${user}/${post}`;
+
 const elementoFoto = document.getElementById("foto");
+const stripsNumeroEl = document.getElementById("strips-numero");
+const stripsSubNumeroEl = document.getElementById("strips-sub-numero");
 
 let fotos = [];
 let contornosPorFoto = {};
 let emojisPorFoto = {};
 let indiceAtual = 0;
 
-function carregarFotosSequenciais(caminhoPasta, prefixo = "photo_", extensao = ".png") {
+const stripsUnidadeEl = document.getElementById("strips-unidade");
+const stripsSubtextoEl = document.getElementById("strips-subtexto");
+
+function atualizarTextoStrips(total) {
+    const valor = Number(total) || 0;
+    const palavraVez = valor === 1 ? "time" : "times";
+    const palavraStrip = valor === 1 ? "Strip" : "Strips";
+
+    if (stripsNumeroEl) {
+        stripsNumeroEl.textContent = String(valor);
+    }
+
+    if (stripsUnidadeEl) {
+        stripsUnidadeEl.textContent = palavraStrip;
+    }
+
+    if (stripsSubtextoEl) {
+        stripsSubtextoEl.textContent = `This media got stripped ${valor} ${palavraVez}`;
+    }
+}
+
+function carregarFotosSequenciais(
+    caminhoPasta,
+    prefixo = "photo_",
+    extensao = ".png",
+) {
     return new Promise((resolve) => {
         const encontradas = [];
         let n = 0;
@@ -59,8 +97,9 @@ function pontoDentroPoligono(ponto, poligono) {
         const xj = poligono[j].x;
         const yj = poligono[j].y;
 
-        const cruzaY = (yi > ponto.y) !== (yj > ponto.y);
-        const intersecaoX = xi + ((ponto.y - yi) * (xj - xi)) / (yj - yi || 1e-9);
+        const cruzaY = yi > ponto.y !== yj > ponto.y;
+        const intersecaoX =
+            xi + ((ponto.y - yi) * (xj - xi)) / (yj - yi || 1e-9);
 
         if (cruzaY && ponto.x < intersecaoX) {
             dentro = !dentro;
@@ -74,13 +113,13 @@ function obterPontoNormalizado(evento, elemento) {
     const rect = elemento.getBoundingClientRect();
     return {
         x: (evento.clientX - rect.left) / rect.width,
-        y: (evento.clientY - rect.top) / rect.height
+        y: (evento.clientY - rect.top) / rect.height,
     };
 }
 
 function animarBounceClique() {
     elementoFoto.classList.remove("bounce-clique");
-    void elementoFoto.offsetWidth; // Reinicia a animação em cliques rápidos
+    void elementoFoto.offsetWidth;
     elementoFoto.classList.add("bounce-clique");
 }
 
@@ -148,14 +187,77 @@ elementoFoto.addEventListener("click", (evento) => {
     if (indiceAtual < fotos.length - 1) {
         indiceAtual++;
         exibirFotoAtual();
+
+        if(indiceAtual === fotos.length - 1) {
+          registrarUndress();
+
+        }
+    } else {
     }
 });
+
+const NPOINT_URL = "https://api.npoint.io/583053d82e0a1aec2b8b";
+const chavePost = `${user}__${post}`;
+
+async function carregarStripsAtual() {
+    try {
+        const respostaGet = await fetch(NPOINT_URL, { cache: "no-store" });
+        if (!respostaGet.ok) {
+            throw new Error(`GET HTTP ${respostaGet.status}`);
+        }
+
+        const dadosAtuais = await respostaGet.json();
+        const objetoBase =
+            dadosAtuais &&
+            typeof dadosAtuais === "object" &&
+            !Array.isArray(dadosAtuais)
+                ? dadosAtuais
+                : {};
+
+        const totalAtual = Number(objetoBase[chavePost]) || 0;
+        atualizarTextoStrips(totalAtual);
+        return { objetoBase, totalAtual };
+    } catch (erro) {
+        console.warn("Não foi possível carregar contagem do npoint.io:", erro);
+        return { objetoBase: {}, totalAtual: 0 };
+    }
+}
+
+async function registrarUndress() {
+    try {
+        const { objetoBase, totalAtual } = await carregarStripsAtual();
+        const novoTotal = totalAtual + 1;
+        atualizarTextoStrips(novoTotal);
+
+        const novoObjeto = {
+            ...objetoBase,
+            [chavePost]: novoTotal,
+        };
+
+        const respostaPost = await fetch(NPOINT_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(novoObjeto),
+        });
+
+        if (!respostaPost.ok) {
+            throw new Error(`POST HTTP ${respostaPost.status}`);
+        }
+    } catch (erro) {
+        console.warn(
+            "Não foi possível atualizar visualizações no npoint.io:",
+            erro,
+        );
+    }
+}
 
 async function iniciar() {
     const [fotosEncontradas, dadosContornos, dadosEmojis] = await Promise.all([
         carregarFotosSequenciais(basePath),
         carregarJsonOpcional(`${basePath}/contornos.json`),
-        carregarJsonOpcional(`${basePath}/emojis.json`)
+        carregarJsonOpcional(`${basePath}/emojis.json`),
     ]);
 
     fotos = fotosEncontradas;
@@ -169,6 +271,7 @@ async function iniciar() {
 
     indiceAtual = 0;
     exibirFotoAtual();
+    carregarStripsAtual();
 }
 
 iniciar();
