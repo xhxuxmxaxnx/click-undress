@@ -221,11 +221,26 @@ elementoFoto.addEventListener("click", (evento) => {
 });
 
 const NPOINT_URL = "https://api.npoint.io/583053d82e0a1aec2b8b";
+const NPOINT_TIMEOUT_MS = 4000;
 const chavePost = `${user}__${post}`;
+
+async function fetchComTimeout(url, opcoes = {}, timeoutMs = NPOINT_TIMEOUT_MS) {
+    const controller = new AbortController();
+    const timerId = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+        return await fetch(url, {
+            ...opcoes,
+            signal: controller.signal,
+        });
+    } finally {
+        clearTimeout(timerId);
+    }
+}
 
 async function carregarStripsAtual() {
     try {
-        const respostaGet = await fetch(NPOINT_URL, { cache: "no-store" });
+        const respostaGet = await fetchComTimeout(NPOINT_URL, { cache: "no-store" });
         if (!respostaGet.ok) {
             throw new Error(`GET HTTP ${respostaGet.status}`);
         }
@@ -239,25 +254,27 @@ async function carregarStripsAtual() {
                 : {};
 
         const totalAtual = Number(objetoBase[chavePost]) || 0;
-        return { objetoBase, totalAtual };
+        return { objetoBase, totalAtual, online: true };
     } catch (erro) {
-        console.warn("Não foi possível carregar contagem do npoint.io:", erro);
-        return { objetoBase: {}, totalAtual: 0 };
+        console.warn("Seguindo sem npoint.io (timeout ou offline):", erro);
+        return { objetoBase: {}, totalAtual: 0, online: false };
     }
 }
 
 async function registrarUndress() {
     try {
-        const { objetoBase, totalAtual } = await carregarStripsAtual();
+        const { objetoBase, totalAtual, online } = await carregarStripsAtual();
         const novoTotal = totalAtual + 1;
         exibirContadorStrips(novoTotal);
+
+        if (!online) return;
 
         const novoObjeto = {
             ...objetoBase,
             [chavePost]: novoTotal,
         };
 
-        const respostaPost = await fetch(NPOINT_URL, {
+        const respostaPost = await fetchComTimeout(NPOINT_URL, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -270,7 +287,7 @@ async function registrarUndress() {
         }
     } catch (erro) {
         console.warn(
-            "Não foi possível atualizar visualizações no npoint.io:",
+            "Não foi possível salvar strip no npoint.io (seguindo offline):",
             erro,
         );
     }
