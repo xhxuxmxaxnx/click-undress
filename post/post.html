@@ -7,15 +7,18 @@
   <link rel="stylesheet" href="post.css" />
 </head>
 <body>
+  <h1>Click on the correct spot to remove a piece of clothing!</h1>
 
-    <h1>Click on the right piece of clothing to undress him!</h1>
-    
   <main class="palco">
-    <img id="foto" alt="Foto do post" />
-    <div id="contador-strips" class="contador-strips">
+    <div id="loader-foto" class="loader-foto" aria-label="Carregando foto"></div>
+    <img id="foto" alt="Foto do post" hidden />
+
+    <div id="status-strips" class="status-strips">loading strips num...</div>
+    <div id="contador-strips" class="contador-strips" hidden>
       <div class="strips-principal">👀 <span id="strips-numero">0</span> <span id="strips-unidade">Strips</span></div>
       <div id="strips-subtexto" class="strips-subtexto">This media got stripped 0 times</div>
     </div>
+
   </main>
   <script src="post.js"></script>
 </body>

@@ -14,16 +14,32 @@ const post = postParam || "post_0";
 const basePath = `../users/${user}/${post}`;
 
 const elementoFoto = document.getElementById("foto");
+const loaderFotoEl = document.getElementById("loader-foto");
+const statusStripsEl = document.getElementById("status-strips");
+const contadorStripsEl = document.getElementById("contador-strips");
 const stripsNumeroEl = document.getElementById("strips-numero");
-const stripsSubNumeroEl = document.getElementById("strips-sub-numero");
+const stripsUnidadeEl = document.getElementById("strips-unidade");
+const stripsSubtextoEl = document.getElementById("strips-subtexto");
 
 let fotos = [];
 let contornosPorFoto = {};
 let emojisPorFoto = {};
 let indiceAtual = 0;
 
-const stripsUnidadeEl = document.getElementById("strips-unidade");
-const stripsSubtextoEl = document.getElementById("strips-subtexto");
+function mostrarLoaderFoto() {
+    if (loaderFotoEl) loaderFotoEl.hidden = false;
+    if (elementoFoto) elementoFoto.hidden = true;
+}
+
+function mostrarCarregandoStrips() {
+    if (statusStripsEl) {
+        statusStripsEl.textContent = "loading strips num...";
+        statusStripsEl.hidden = false;
+    }
+    if (contadorStripsEl) {
+        contadorStripsEl.hidden = true;
+    }
+}
 
 function atualizarTextoStrips(total) {
     const valor = Number(total) || 0;
@@ -41,6 +57,12 @@ function atualizarTextoStrips(total) {
     if (stripsSubtextoEl) {
         stripsSubtextoEl.textContent = `This media got stripped ${valor} ${palavraVez}`;
     }
+}
+
+function exibirContadorStrips(total) {
+    atualizarTextoStrips(total);
+    if (statusStripsEl) statusStripsEl.hidden = true;
+    if (contadorStripsEl) contadorStripsEl.hidden = false;
 }
 
 function carregarFotosSequenciais(
@@ -163,12 +185,16 @@ function explodirEmojis(listaEmojis, quantidadePorEmoji = 4) {
 
 function exibirFotoAtual() {
     const fotoAtual = fotos[indiceAtual];
-    elementoFoto.src = fotoAtual.caminho;
+    if (!fotoAtual) return;
 
     elementoFoto.onload = () => {
+        if (loaderFotoEl) loaderFotoEl.hidden = true;
+        elementoFoto.hidden = false;
         explodirEmojis(emojisPorFoto[fotoAtual.nome]);
         elementoFoto.onload = null;
     };
+
+    elementoFoto.src = fotoAtual.caminho;
 }
 
 elementoFoto.addEventListener("click", (evento) => {
@@ -188,11 +214,9 @@ elementoFoto.addEventListener("click", (evento) => {
         indiceAtual++;
         exibirFotoAtual();
 
-        if(indiceAtual === fotos.length - 1) {
-          registrarUndress();
-
+        if (indiceAtual === fotos.length - 1) {
+            registrarUndress();
         }
-    } else {
     }
 });
 
@@ -215,7 +239,6 @@ async function carregarStripsAtual() {
                 : {};
 
         const totalAtual = Number(objetoBase[chavePost]) || 0;
-        atualizarTextoStrips(totalAtual);
         return { objetoBase, totalAtual };
     } catch (erro) {
         console.warn("Não foi possível carregar contagem do npoint.io:", erro);
@@ -227,7 +250,7 @@ async function registrarUndress() {
     try {
         const { objetoBase, totalAtual } = await carregarStripsAtual();
         const novoTotal = totalAtual + 1;
-        atualizarTextoStrips(novoTotal);
+        exibirContadorStrips(novoTotal);
 
         const novoObjeto = {
             ...objetoBase,
@@ -254,6 +277,13 @@ async function registrarUndress() {
 }
 
 async function iniciar() {
+    mostrarLoaderFoto();
+    mostrarCarregandoStrips();
+
+    carregarStripsAtual().then(({ totalAtual }) => {
+        exibirContadorStrips(totalAtual);
+    });
+
     const [fotosEncontradas, dadosContornos, dadosEmojis] = await Promise.all([
         carregarFotosSequenciais(basePath),
         carregarJsonOpcional(`${basePath}/contornos.json`),
@@ -265,13 +295,13 @@ async function iniciar() {
     emojisPorFoto = dadosEmojis;
 
     if (fotos.length === 0) {
+        if (loaderFotoEl) loaderFotoEl.hidden = true;
         console.warn(`Nenhuma imagem encontrada em ${basePath}/`);
         return;
     }
 
     indiceAtual = 0;
     exibirFotoAtual();
-    carregarStripsAtual();
 }
 
 iniciar();
